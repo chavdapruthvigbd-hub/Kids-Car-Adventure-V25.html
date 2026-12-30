@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Kids Car Adventure V27</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:system-ui,Arial;background:#80dfff;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#hud{position:fixed;z-index:2;top:9px;left:9px;right:9px;display:flex;justify-content:space-between;gap:5px;pointer-events:none}
+.pill{background:#102a43df;color:#fff;border:2px solid white;border-radius:14px;padding:7px 9px;font-size:12px;font-weight:800}
+#controls{position:fixed;z-index:3;bottom:14px;left:0;right:0;display:flex;justify-content:space-between;padding:0 13px;align-items:end}
+button{border:3px solid white;border-radius:17px;background:#1266cc;color:white;font-size:21px;font-weight:900;min-width:56px;height:56px;box-shadow:0 4px 0 #073b7a;touch-action:none}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #073b7a}
+.actions{display:flex;gap:7px}.actions button{font-size:12px;padding:0 8px;min-width:61px}
+#sound{position:fixed;z-index:4;right:12px;top:55px;height:40px;min-width:44px;font-size:17px}
+#overlay{position:fixed;inset:0;z-index:5;background:#174b72bb;display:flex;align-items:center;justify-content:center;padding:18px}
+.panel{background:white;border:5px solid white;border-radius:25px;padding:20px;max-width:370px;width:100%;text-align:center;box-shadow:0 12px 35px #0018}
+h1{margin:0;color:#1454a0;font-size:27px}.sub{color:#345;font-weight:650;font-size:14px}
+.choices{display:flex;gap:7px;justify-content:center;margin:12px 0;flex-wrap:wrap}
+.choices button{height:43px;min-width:70px;font-size:13px;background:#19a47b;box-shadow:0 3px 0 #08704f}
+#start{width:100%;height:53px;background:#ff8a00;box-shadow:0 4px 0 #a64d00;font-size:19px;margin-top:8px}
+.small{font-size:12px;color:#567;margin-top:10px}
+</style></head><body>
+<canvas id="game"></canvas>
+<div id="hud"><div class="pill">⭐ <span id="score">0</span></div><div class="pill">🪙 <span id="coins">0</span></div><div class="pill">🏆 Best <span id="best">0</span></div><div class="pill">LEVEL <span id="level">1</span></div></div>
+<button id="sound">🔊</button>
+<div id="controls"><div><button id="left">◀</button> <button id="right">▶</button></div><div class="actions"><button id="horn">📣 HORN</button><button id="boost">⚡ BOOST</button></div></div>
+<div id="overlay"><div class="panel"><h1>🚗 Kids Car Adventure</h1><div class="sub">V27 • City Racing</div><p class="sub">Choose your car and race through the city! Collect coins and avoid cones.</p>
+<div class="choices"><button data-car="red">🔴 Red</button><button data-car="blue">🔵 Blue</button><button data-car="gold">🟡 Gold</button></div>
+<div class="choices"><button data-level="1">Level 1</button><button data-level="2">Level 2</button><button data-level="3">Level 3</button></div>
+<button id="start">START RACE ▶</button><div class="small">Touch controls • Best score is saved on this device</div></div></div>
+<script>
+(()=>{
+const c=document.getElementById('game'),g=c.getContext('2d'),$=id=>document.getElementById(id);
+let w,h,dpr,score=0,coins=0,best=0,level=1,car='red',x=0,items=[],spawn=0,scroll=0,playing=false,boost=0,muted=false,audio;
+try{best=Number(localStorage.getItem('kidsCarV27Best')||0)}catch(e){} $('best').textContent=best;
+function size(){dpr=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;c.width=w*dpr;c.height=h*dpr;c.style.width=w+'px';c.style.height=h+'px';g.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',size);size();
+function beep(f=450,d=.1,type='sine'){if(muted)return;try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();let o=audio.createOscillator(),a=audio.createGain();o.type=type;o.frequency.value=f;a.gain.setValueAtTime(.1,audio.currentTime);a.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(a);a.connect(audio.destination);o.start();o.stop(audio.currentTime+d)}catch(e){}}
+function road(){let top=h*.25,cx=w/2;g.fillStyle='#72d9ff';g.fillRect(0,0,w,h);g.fillStyle='#83cb78';g.fillRect(0,top,w,h-top);
+ // skyline
+ for(let i=0;i<12;i++){let bw=w/10,bh=45+(i*37%95),bx=i*bw;g.fillStyle=['#f6a65b','#9dadd8','#e98d9a','#80b8bd'][i%4];g.fillRect(bx,top-bh,bw-4,bh);g.fillStyle='#fff5b0';for(let yy=top-bh+10;yy<top-8;yy+=18)for(let xx=bx+8;xx<bx+bw-8;xx+=16)g.fillRect(xx,yy,6,8)}
+ let bot=h+20,tw=w*.2,bw=w*.94;g.fillStyle='#505866';g.beginPath();g.moveTo(cx-tw/2,top);g.lineTo(cx+tw/2,top);g.lineTo(cx+bw/2,bot);g.lineTo(cx-bw/2,bot);g.closePath();g.fill();
+ g.strokeStyle='#fff';g.lineWidth=4;g.beginPath();g.moveTo(cx-tw/2,top);g.lineTo(cx-bw/2,bot);g.moveTo(cx+tw/2,top);g.lineTo(cx+bw/2,bot);g.stroke();
+ for(let i=0;i<13;i++){let t=(i/13+scroll)%1,y=top+t*(bot-top),half=tw/2+t*(bw-tw)/2;g.fillStyle='#fff';g.fillRect(cx-3,y,6,9+t*17);g.fillStyle='#f4cf46';g.fillRect(cx-half-10,y,6,10+t*17);g.fillRect(cx+half+4,y,6,10+t*17)}
+}
+function laneX(l,y){let t=Math.max(0,Math.min(1,(y-h*.25)/(h*.75)));return w/2+l*w*(.12+.34*t)*.62}
+function carDraw(px,py,s=1){let color={red:'#ef4149',blue:'#267be8',gold:'#f5b82e'}[car];g.save();g.translate(px,py);g.scale(s,s);g.fillStyle='#17283d';g.fillRect(-24,12,48,13);g.fillStyle=color;g.beginPath();g.roundRect(-22,-20,44,43,10);g.fill();g.fillStyle='#a9efff';g.beginPath();g.roundRect(-14,-14,28,15,5);g.fill();g.fillStyle='#fff2a1';g.fillRect(-18,14,8,5);g.fillRect(10,14,8,5);g.fillStyle='#222';g.fillRect(-26,-7,6,16);g.fillRect(20,-7,6,16);g.restore()}
+function itemDraw(it){let y=h*.28+it.p*h*.68,s=.35+it.p*.9,px=laneX(it.l,y);g.save();g.translate(px,y);g.scale(s,s);if(it.kind==='coin'){g.fillStyle='#ffd32b';g.beginPath();g.arc(0,0,13,0,Math.PI*2);g.fill();g.strokeStyle='#fff4a0';g.lineWidth=3;g.stroke();g.fillStyle='#986000';g.font='bold 16px Arial';g.textAlign='center';g.fillText('$',0,6)}else{g.fillStyle='#ff7138';g.beginPath();g.moveTo(0,-16);g.lineTo(14,13);g.lineTo(-14,13);g.closePath();g.fill();g.fillStyle='white';g.fillRect(-9,4,18,4)}g.restore()}
+function update(dt){if(!playing)return;let speed=(level*.13+.55)*(performance.now()<boost?1.8:1);scroll=(scroll+dt*speed)%1;spawn-=dt;if(spawn<=0){items.push({kind:Math.random()<.65?'coin':'cone',l:Math.floor(Math.random()*3)-1,p:0});spawn=Math.max(.38,1.05-level*.16)+Math.random()*.3}
+for(let i=items.length-1;i>=0;i--){let it=items[i];it.p+=dt*(.34+level*.07)*(performance.now()<boost?1.5:1);let yy=h*.28+it.p*h*.68,xx=laneX(it.l,yy);if(it.p>.83&&Math.abs(xx-(w/2+x*w*.28))<42){if(it.kind==='coin'){coins++;score+=10;beep(800,.07)}else{score=Math.max(0,score-5);beep(120,.18,'sawtooth')}items.splice(i,1)}else if(it.p>1.1)items.splice(i,1)}
+$('score').textContent=score;$('coins').textContent=coins}
+function draw(){road();items.forEach(itemDraw);carDraw(w/2+x*w*.28,h*.82,1.12);if(playing&&score>0&&score%100===0){}}
+let last=0;function loop(t){let dt=Math.min(.04,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+function steer(v){x=Math.max(-1,Math.min(1,x+v))}
+function hold(id,v){let el=$(id),down=false;el.addEventListener('pointerdown',e=>{e.preventDefault();down=true;steer(v)});['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,()=>down=false));}
+hold('left',-.17);hold('right',.17);
+$('boost').onclick=()=>{boost=performance.now()+1800;beep(700,.18,'triangle')};$('horn').onclick=()=>{beep(250,.3,'square');setTimeout(()=>beep(190,.2,'square'),120)};
+$('sound').onclick=()=>{muted=!muted;$('sound').textContent=muted?'🔇':'🔊'};
+document.querySelectorAll('[data-car]').forEach(b=>b.onclick=()=>{car=b.dataset.car;beep(500,.07)});
+document.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>{level=Number(b.dataset.level);$('level').textContent=level;beep(600,.07)});
+$('start').onclick=()=>{$('overlay').style.display='none';score=0;coins=0;items=[];x=0;spawn=0;playing=true;$('score').textContent='0';$('coins').textContent='0';beep(650,.15)};
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')steer(-.12);if(e.key==='ArrowRight')steer(.12);if(e.key===' ')boost=performance.now()+1800});
+setInterval(()=>{if(playing&&score>best){best=score;$('best').textContent=best;try{localStorage.setItem('kidsCarV27Best',best)}catch(e){}}},700);
+})();
+</script></body></html>
