@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Kids Car Adventure V25</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#83d9ff;font-family:system-ui,Arial;touch-action:none}
+canvas{display:block;width:100vw;height:100vh}
+#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;color:white;font-weight:900;text-shadow:0 2px 4px #17334b}
+.pill{background:#17334bcc;border:2px solid #fff8;border-radius:18px;padding:8px 13px;font-size:15px}
+#controls{position:fixed;bottom:18px;left:0;right:0;display:flex;justify-content:space-between;padding:0 22px;align-items:end}
+.pad{display:flex;gap:12px}
+.ctrl{width:68px;height:68px;border-radius:22px;border:3px solid white;background:#1464cddd;color:white;font-size:28px;font-weight:900;box-shadow:0 5px 0 #103d7b;touch-action:none}
+.ctrl:active{transform:translateY(4px);box-shadow:0 1px 0 #103d7b}
+#overlay{position:fixed;inset:0;background:#102a48aa;display:flex;align-items:center;justify-content:center;padding:20px}
+.panel{max-width:390px;width:100%;background:linear-gradient(#fff,#dff7ff);border:5px solid #fff;border-radius:28px;padding:24px;text-align:center;box-shadow:0 12px 35px #102a4880}
+h1{margin:0 0 8px;color:#1459a6;font-size:30px;line-height:1.1}p{color:#345;margin:8px 0 18px}
+#start{background:#ff9d19;color:white;border:0;border-radius:18px;padding:14px 30px;font-size:21px;font-weight:900;box-shadow:0 5px 0 #c66b00}
+.small{font-size:13px;color:#557}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud"><div class="pill">⭐ Score: <span id="score">0</span></div><div class="pill">🪙 Coins: <span id="coins">0</span></div><div class="pill">🏁 Level: <span id="level">1</span></div></div>
+<div id="controls">
+ <div class="pad"><button class="ctrl" id="left">◀</button><button class="ctrl" id="right">▶</button></div>
+ <div class="pad"><button class="ctrl" id="horn">📣</button><button class="ctrl" id="jump">⬆</button></div>
+</div>
+<div id="overlay"><div class="panel"><h1>🚗 Kids Car Adventure</h1><p>Drive, collect coins and dodge the traffic!</p><p>◀ ▶ Move &nbsp; ⬆ Jump &nbsp; 📣 Horn</p><button id="start">START GAME</button><p class="small">A fun little road adventure!</p></div></div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W=0,H=0,playing=false,score=0,coins=0,speed=5,roadOffset=0,spawn=0,items=[],clouds=[],lane=1,carX=0,jumpY=0,jumpV=0,invuln=0,last=0;
+function resize(){W=canvas.width=innerWidth*devicePixelRatio;H=canvas.height=innerHeight*devicePixelRatio;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);W=innerWidth;H=innerHeight;carX=W/2}
+addEventListener('resize',resize);resize();
+const roadW=()=>Math.min(W*.78,520), roadL=()=>W/2-roadW()/2;
+function rounded(x,y,w,h,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function drawCar(x,y,s=1,color='#ff4545'){
+ ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+ // shadow and wheels
+ ctx.fillStyle='#17334b66';ctx.beginPath();ctx.ellipse(0,28,27,9,0,0,Math.PI*2);ctx.fill();
+ rounded(-28,-31,12,28,5,'#182d3d');rounded(16,-31,12,28,5,'#182d3d');rounded(-28,12,12,28,5,'#182d3d');rounded(16,12,12,28,5,'#182d3d');
+ rounded(-23,-43,46,82,12,color);rounded(-17,-27,34,25,7,'#a8eaff');
+ ctx.fillStyle='#fff7b0';ctx.fillRect(-20,30,10,6);ctx.fillRect(10,30,10,6);
+ ctx.fillStyle='#263b56';ctx.fillRect(-17,4,34,4);
+ ctx.restore();
+}
+function background(){
+ let sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#73d6ff');sky.addColorStop(1,'#d8f8ff');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ // distant hills
+ ctx.fillStyle='#7bcf70';ctx.beginPath();ctx.moveTo(0,H*.38);for(let x=0;x<=W;x+=70)ctx.lineTo(x,H*.34+Math.sin(x*.018)*25);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
+ // grass
+ ctx.fillStyle='#55bd55';ctx.fillRect(0,H*.43,W,H*.57);
+ let l=roadL(),rw=roadW();ctx.fillStyle='#555d68';ctx.fillRect(l,H*.35,rw,H*.65);
+ ctx.fillStyle='#fff';ctx.fillRect(l-7,H*.35,7,H*.65);ctx.fillRect(l+rw,H*.35,7,H*.65);
+ // lane dashes
+ ctx.strokeStyle='#fff2b5';ctx.lineWidth=5;ctx.setLineDash([35,32]);ctx.lineDashOffset=-roadOffset;ctx.beginPath();ctx.moveTo(W/2,H*.35);ctx.lineTo(W/2,H);ctx.stroke();ctx.setLineDash([]);
+ // roadside trees
+ for(let i=0;i<7;i++){let y=((i*115+roadOffset*1.5)%(H+100))-40;let side=i%2?l-48:l+rw+48;ctx.fillStyle='#80512c';ctx.fillRect(side-5,y+15,10,27);ctx.fillStyle=i%2?'#168d50':'#229e54';ctx.beginPath();ctx.arc(side,y+10,22,0,Math.PI*2);ctx.fill();ctx.fillStyle='#4fc46c';ctx.beginPath();ctx.arc(side-7,y+3,11,0,Math.PI*2);ctx.fill();}
+}
+function spawnItem(){
+ let isCoin=Math.random()<.58;let lanes=[roadL()+roadW()*.25,roadL()+roadW()*.75];let x=lanes[Math.floor(Math.random()*2)];
+ items.push({x,y:-60,type:isCoin?'coin':'car',color:['#398cff','#ffb52e','#a45cff'][Math.floor(Math.random()*3)],taken:false});
+}
+function drawItem(o){
+ if(o.type==='coin'){ctx.fillStyle='#ffbd16';ctx.strokeStyle='#fff17a';ctx.lineWidth=4;ctx.beginPath();ctx.arc(o.x,o.y,14,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#fff4ad';ctx.font='bold 17px Arial';ctx.textAlign='center';ctx.fillText('$',o.x,o.y+6);}
+ else drawCar(o.x,o.y,.72,o.color);
+}
+function reset(){score=0;coins=0;speed=5;items=[];roadOffset=0;spawn=0;lane=1;jumpY=0;jumpV=0;invuln=0;carX=W/2;updateHud()}
+function updateHud(){document.getElementById('score').textContent=score;document.getElementById('coins').textContent=coins;document.getElementById('level').textContent=1+Math.floor(score/500)}
+function frame(t){
+ requestAnimationFrame(frame);let dt=Math.min((t-last)/16.67||1,2);last=t;
+ background();
+ if(playing){
+  score+=Math.round(speed*dt);speed=Math.min(11,5+score/1500);roadOffset=(roadOffset+speed*dt)%67;spawn+=dt;
+  if(spawn>48){spawnItem();spawn=0}
+  if(jumpV){jumpY+=jumpV*dt;jumpV-=1.2*dt;if(jumpY<0){jumpY=0;jumpV=0}}
+  if(invuln>0)invuln-=dt;
+  for(let o of items){o.y+=(speed+(o.type==='car'?1:0))*dt;if(!o.taken&&Math.abs(o.y-(H-115))<42&&Math.abs(o.x-carX)<39){
+    if(o.type==='coin'){coins++;score+=100;o.taken=true;updateHud();}else if(jumpY<28&&invuln<=0){playing=false;document.getElementById('overlay').style.display='flex';document.querySelector('h1').textContent='🚧 Game Over!';document.querySelector('.panel p').textContent='Your score: '+score+' | Coins: '+coins;document.getElementById('start').textContent='PLAY AGAIN';}
+   }}
+  items=items.filter(o=>o.y<H+80&&!o.taken);updateHud();
+ }
+ for(let o of items)drawItem(o);
+ if(!playing||Math.floor(invuln)%2===0)drawCar(carX,H-112-jumpY,1,'#ff4545');
+ requestAnimationFrame(()=>{});
+}
+function loop(t){frame(t)}
+// One animation loop only
+requestAnimationFrame(function anim(t){let dt=Math.min((t-last)/16.67||1,2);last=t;background();
+ if(playing){
+ score+=Math.round(speed*dt);speed=Math.min(11,5+score/1500);roadOffset=(roadOffset+speed*dt)%67;spawn+=dt;if(spawn>48){spawnItem();spawn=0}
+ if(jumpV){jumpY+=jumpV*dt;jumpV-=1.2*dt;if(jumpY<0){jumpY=0;jumpV=0}}
+ if(invuln>0)invuln-=dt;
+ for(let o of items){o.y+=(speed+(o.type==='car'?1:0))*dt;if(!o.taken&&Math.abs(o.y-(H-112))<42&&Math.abs(o.x-carX)<39){if(o.type==='coin'){coins++;score+=100;o.taken=true;updateHud()}else if(jumpY<28&&invuln<=0){playing=false;document.getElementById('overlay').style.display='flex';document.querySelector('h1').textContent='🚧 Game Over!';document.querySelector('.panel p').textContent='Your score: '+score+' | Coins: '+coins;document.getElementById('start').textContent='PLAY AGAIN'}}}
+ items=items.filter(o=>o.y<H+80&&!o.taken);updateHud();
+ }
+ for(let o of items)drawItem(o);if(!playing||Math.floor(invuln)%2===0)drawCar(carX,H-112-jumpY,1,'#ff4545');
+ requestAnimationFrame(anim);
+});
+function move(dir){if(!playing)return;carX=Math.max(roadL()+roadW()*.2,Math.min(roadL()+roadW()*.8,carX+dir*roadW()*.25))}
+['left','right'].forEach(id=>{let el=document.getElementById(id),d=id==='left'?-1:1;el.addEventListener('pointerdown',e=>{e.preventDefault();move(d)})});
+document.getElementById('jump').addEventListener('pointerdown',e=>{e.preventDefault();if(playing&&jumpY===0)jumpV=13});
+document.getElementById('horn').addEventListener('pointerdown',e=>{e.preventDefault();try{let a=new AudioContext(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=480;g.gain.value=.12;o.start();o.stop(a.currentTime+.18)}catch(e){}});
+document.getElementById('start').onclick=()=>{reset();playing=true;document.getElementById('overlay').style.display='none'};
+</script>
+</body>
+</html>
