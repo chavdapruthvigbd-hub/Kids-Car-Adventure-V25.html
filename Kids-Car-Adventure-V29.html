@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Kids Car Adventure V29 - City Racing</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#65d8ff;font-family:system-ui,Arial;touch-action:none}
+canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;top:9px;left:8px;right:8px;display:flex;justify-content:space-between;gap:5px;z-index:2}
+.pill{background:#102a43df;color:#fff;border:2px solid #ffffffaa;border-radius:18px;padding:7px 10px;font-weight:800;font-size:clamp(12px,3.2vw,16px);white-space:nowrap}
+#hint{position:fixed;top:58px;left:50%;transform:translateX(-50%);z-index:2;background:#ffffffdc;color:#18334b;padding:5px 10px;border-radius:12px;font-size:11px;font-weight:800;white-space:nowrap}
+#controls{position:fixed;bottom:14px;left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:0 12px;z-index:3}
+.group{display:flex;gap:8px}button{height:58px;min-width:58px;border:3px solid white;border-radius:18px;background:#0874d1;color:white;font-size:24px;font-weight:900;box-shadow:0 5px 0 #06457d;touch-action:none}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 #06457d}
+.action{font-size:13px;min-width:65px;padding:0 8px}
+#sound{position:fixed;right:10px;top:58px;height:40px;min-width:44px;font-size:17px;z-index:3}
+#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#073b5dcc;z-index:5;padding:20px}
+#panel{width:min(360px,100%);background:white;border:5px solid #fff;border-radius:26px;padding:22px;text-align:center;box-shadow:0 12px 35px #0019}
+#panel h1{margin:0;color:#12589a;font-size:28px}#panel p{color:#345;margin:10px 0 18px}
+#start{width:100%;height:55px;background:#ff8b00;box-shadow:0 5px 0 #a64c00;font-size:19px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div class="pill">⭐ <span id="score">0</span></div><div class="pill">🪙 <span id="coins">0</span></div><div class="pill">🏁 Level <span id="level">1</span></div></div>
+<div id="hint">CITY RACE • Collect coins • Avoid traffic</div>
+<button id="sound">🔊</button>
+<div id="controls">
+ <div class="group"><button id="left">◀</button><button id="right">▶</button></div>
+ <div class="group"><button class="action" id="horn">📣 HORN</button><button class="action" id="boost">⚡ BOOST</button></div>
+</div>
+<div id="overlay"><div id="panel"><h1>🏙️ Kids City Racing</h1><p>V29 • Explore the city!<br>Pass traffic, collect coins and reach new levels.</p><button id="start">START RACE ▶</button></div></div>
+<script>
+(()=>{
+const c=document.getElementById('c'),g=c.getContext('2d');let w,h,dpr=1;
+const $=id=>document.getElementById(id);
+let score=0,coins=0,level=1,playing=false,muted=false,carLane=0,items=[],spawn=0,scroll=0,boostEnd=0,last=0,hitFlash=0;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;c.width=w*dpr;c.height=h*dpr;g.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+let ac;function beep(f=450,d=.12,type='sine'){if(muted)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();let o=ac.createOscillator(),v=ac.createGain();o.type=type;o.frequency.value=f;v.gain.setValueAtTime(.11,ac.currentTime);v.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(v);v.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+function roadBounds(y){let t=Math.max(0,Math.min(1,(y-h*.24)/(h*.78)));let half=w*(.14+.31*t);return [w/2-half,w/2+half]}
+function building(x,y,bw,bh,col,side){g.fillStyle='#0002';g.fillRect(x+5,y+5,bw,bh);g.fillStyle=col;g.fillRect(x,y,bw,bh);g.fillStyle='#ffffff55';g.fillRect(x+5,y+5,5,bh-10);let rows=Math.max(2,Math.floor(bh/24));for(let r=0;r<rows;r++)for(let k=0;k<Math.max(2,Math.floor(bw/18));k++){g.fillStyle=(r+k)%3===0?'#ffe68a':'#aeeaff';g.fillRect(x+10+k*17,y+12+r*23,9,12)}g.fillStyle='#394b60';g.fillRect(x+bw*.42,y-7,bw*.16,7)}
+function scenery(){g.fillStyle='#68dfff';g.fillRect(0,0,w,h);g.fillStyle='#7dd36c';g.fillRect(0,h*.24,w,h*.76);
+ // city skyline scrolling
+ for(let side of [-1,1])for(let i=0;i<5;i++){let bh=75+(i%3)*35, bw=Math.max(35,w*.11), gap=bh+35;let y=h*.24+((i*gap+scroll*1.4)%(h*.8+gap))-gap;let x=side<0?Math.max(0,w*.015+i*(bw+7)):w-bw-Math.max(0,w*.015+i*(bw+7));building(x,y,bw,bh,['#ef826a','#9b86d7','#e8b44e','#5b9fc9','#d779a8'][i],side)}
+ // grass verges
+ g.fillStyle='#27b85c';g.fillRect(0,h*.45,w,h*.55);
+ let top=h*.24,bottom=h*1.04, [l0,r0]=roadBounds(top),[l1,r1]=roadBounds(bottom);
+ g.fillStyle='#555d68';g.beginPath();g.moveTo(l0,top);g.lineTo(r0,top);g.lineTo(r1,bottom);g.lineTo(l1,bottom);g.closePath();g.fill();
+ g.strokeStyle='#fff';g.lineWidth=5;g.beginPath();g.moveTo(l0,top);g.lineTo(l1,bottom);g.moveTo(r0,top);g.lineTo(r1,bottom);g.stroke();
+ for(let i=0;i<12;i++){let t=((i/12+scroll*.012)%1),y=top+t*(bottom-top),[l,r]=roadBounds(y),dash=8+t*20;g.fillStyle='#fff2a3';g.fillRect(w/2-3,y,6,dash);g.fillStyle='#fff';g.fillRect(l-9,y,5,dash);g.fillRect(r+4,y,5,dash)}
+ // trees and traffic lights
+ for(let side of [-1,1])for(let i=0;i<4;i++){let y=h*.32+((i*145+scroll*2)%(h*.75));let [l,r]=roadBounds(y);let x=side<0?l-25:r+25;g.fillStyle='#7b4b25';g.fillRect(x-3,y,6,22);g.fillStyle=i%2?'#079c53':'#0bb66a';g.beginPath();g.arc(x,y,17,0,Math.PI*2);g.fill()}
+}
+function car(x,y,color,scale=1,player=false){g.save();g.translate(x,y);g.scale(scale,scale);g.fillStyle='#172331';g.fillRect(-20,10,40,13);g.fillStyle=color;g.beginPath();g.roundRect(-18,-21,36,40,9);g.fill();g.fillStyle='#b9efff';g.beginPath();g.roundRect(-12,-15,24,14,5);g.fill();g.fillStyle='#fff4a3';g.fillRect(-15,13,7,4);g.fillRect(8,13,7,4);g.fillStyle='#222';g.fillRect(-21,-9,5,13);g.fillRect(16,-9,5,13);if(player){g.fillStyle='#fff';g.fillRect(-4,-28,8,5)}g.restore()}
+function itemDraw(it){let y=h*.27+it.p*h*.69, [l,r]=roadBounds(y),x=w/2+it.lane*(r-l)*.28,s=.35+it.p*.9;g.save();g.translate(x,y);g.scale(s,s);if(it.type==='coin'){g.fillStyle='#ffd32b';g.beginPath();g.arc(0,0,13,0,Math.PI*2);g.fill();g.strokeStyle='#fff3a5';g.lineWidth=3;g.stroke();g.fillStyle='#9b5c00';g.font='bold 16px Arial';g.textAlign='center';g.fillText('$',0,6)}else{car(x*0,y*0,it.color,.8,false)}g.restore()}
+function update(dt){if(!playing)return;let fast=performance.now()<boostEnd;scroll=(scroll+dt*(fast?1.6:1))%80;spawn-=dt;if(spawn<=0){items.push({type:Math.random()<.55?'coin':'traffic',lane:Math.floor(Math.random()*3)-1,p:0,color:['#ff414d','#ffc12e','#36b8f2','#8b62df'][Math.floor(Math.random()*4)]});spawn=.75+Math.random()*.55}
+for(let i=items.length-1;i>=0;i--){let it=items[i];it.p+=dt*(fast?.52:.36)*(1+level*.08);let y=h*.27+it.p*h*.69,[l,r]=roadBounds(y),x=w/2+it.lane*(r-l)*.28,px=w/2+carLane*(r-l)*.28;if(it.p>.78&&Math.abs(x-px)<38){if(it.type==='coin'){coins++;score+=10;$('coins').textContent=coins;beep(820,.08)}else{score=Math.max(0,score-15);hitFlash=.25;beep(120,.22,'sawtooth')}items.splice(i,1);$('score').textContent=score}else if(it.p>1.08)items.splice(i,1)}
+let newLevel=1+Math.floor(score/150);if(newLevel!==level){level=newLevel;$('level').textContent=level;beep(700,.2,'triangle')}
+if(hitFlash>0)hitFlash-=dt}
+function draw(){scenery();items.forEach(it=>itemDraw(it));let [l,r]=roadBounds(h*.83),px=w/2+carLane*(r-l)*.28;car(px,h*.84,'#f52e46',1.25,true);if(hitFlash>0){g.fillStyle='#ff303044';g.fillRect(0,0,w,h)}}
+function loop(t){let dt=Math.min(.04,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+function move(d){carLane=Math.max(-1,Math.min(1,carLane+d))}
+for(let [id,d] of [['left',-.12],['right',.12]]){let b=$(id),timer; b.addEventListener('pointerdown',e=>{e.preventDefault();move(d);timer=setInterval(()=>move(d*.45),90)});['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>clearInterval(timer)))}
+$('boost').onclick=()=>{boostEnd=performance.now()+2200;beep(650,.18,'triangle')};$('horn').onclick=()=>{beep(230,.28,'square');setTimeout(()=>beep(180,.2,'square'),120)};
+$('sound').onclick=()=>{muted=!muted;$('sound').textContent=muted?'🔇':'🔊'};
+$('start').onclick=()=>{$('overlay').style.display='none';playing=true;beep(560,.12)};
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')move(-.12);if(e.key==='ArrowRight')move(.12);if(e.key===' ')boostEnd=performance.now()+2200});
+})();
+</script>
+</body>
+</html>
