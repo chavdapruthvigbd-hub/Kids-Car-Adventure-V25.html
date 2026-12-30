@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Kids Car Adventure V28 - 3D City Racing</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#87ceeb;font-family:system-ui,Arial;touch-action:none}#game{position:fixed;inset:0;width:100%;height:100%}
+#hud{position:fixed;top:9px;left:9px;right:9px;display:flex;justify-content:space-between;gap:6px;z-index:2;pointer-events:none}.tag{background:#10243ddd;color:#fff;border:2px solid #fff;border-radius:13px;padding:7px 10px;font-size:12px;font-weight:800}
+#mission{position:fixed;top:53px;left:50%;transform:translateX(-50%);background:#fffE;color:#18324b;border-radius:12px;padding:7px 12px;font-weight:800;font-size:12px;white-space:nowrap;z-index:2}
+#controls{position:fixed;bottom:15px;left:0;right:0;display:flex;justify-content:space-between;padding:0 13px;z-index:3;align-items:end}.group{display:flex;gap:9px}button{border:3px solid white;border-radius:17px;background:#1769c2;color:white;min-width:58px;height:58px;font-size:22px;font-weight:900;box-shadow:0 4px 0 #07386d;touch-action:none}button:active{transform:translateY(3px);box-shadow:0 1px 0 #07386d}.small{font-size:13px;min-width:64px;padding:0 8px}
+#start{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(#65c8f0dd,#4776aadd)}#panel{background:#fff;border:5px solid white;border-radius:25px;max-width:370px;width:100%;padding:22px;text-align:center;box-shadow:0 12px 35px #1238}h1{font-size:27px;color:#1454a0;margin:0 0 8px}p{color:#345}#play{width:100%;height:57px;background:#ff8900;box-shadow:0 4px 0 #a54c00;font-size:19px}
+#sound{position:fixed;right:10px;top:55px;z-index:4;min-width:43px;height:42px;font-size:17px}
+</style></head><body><canvas id="game"></canvas>
+<div id="hud"><div class="tag">⭐ <span id="score">0</span></div><div class="tag">🪙 <span id="coins">0</span></div><div class="tag">🏁 Level <span id="level">1</span></div></div>
+<div id="mission">Mission: Collect 8 coins!</div><button id="sound">🔊</button>
+<div id="controls"><div class="group"><button id="left">◀</button><button id="right">▶</button></div><div class="group"><button class="small" id="horn">📣 HORN</button><button class="small" id="boost">⚡ BOOST</button></div></div>
+<div id="start"><div id="panel"><h1>🏎️ Kids Car Adventure V28</h1><p><b>3D CITY RACING</b></p><p>Drive through the city, collect coins, avoid traffic and complete missions!</p><p>◀ ▶ Steering · ⚡ Turbo · 📣 Horn</p><button id="play">START RACE ▶</button></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id);let scene,camera,renderer,player,clock,score=0,coins=0,level=1,playing=false,muted=false,boostEnd=0,spawn=0,objects=[],lane=0,move=0,finished=false;
+function sound(f=440,d=.12,type='sine'){if(muted)return;try{let A=window.AudioContext||window.webkitAudioContext;let a=sound.a||(sound.a=new A()),o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.1,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+d);o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+d)}catch(e){}}
+function mat(c){return new THREE.MeshStandardMaterial({color:c,roughness:.72})}
+function box(w,h,d,c,x,y,z,parent=scene){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);parent.add(m);return m}
+function car(color){let g=new THREE.Group();box(1.55,.48,2.8,color,0,.55,0,g);box(1.15,.55,1.35,0x9de8ff,0,1.02,-.12,g);box(.55,.18,.12,0xffffff,-.48,.72,1.42,g);box(.55,.18,.12,0xffffff,.48,.72,1.42,g);box(.45,.2,.12,0xff2929,-.5,.72,-1.42,g);box(.45,.2,.12,0xff2929,.5,.72,-1.42,g);for(let x of [-.83,.83])for(let z of [-.9,.9]){let w=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,.16,16),mat(0x171717));w.rotation.z=Math.PI/2;w.position.set(x,.3,z);g.add(w)}return g}
+function setup(){scene=new THREE.Scene();scene.background=new THREE.Color(0x8bd7ff);scene.fog=new THREE.Fog(0x8bd7ff,32,105);camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,180);camera.position.set(0,7,12);camera.lookAt(0,1,-8);renderer=new THREE.WebGLRenderer({canvas:$('game'),antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;scene.add(new THREE.HemisphereLight(0xffffff,0x668866,2));let sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-8,16,8);sun.castShadow=true;scene.add(sun);
+box(100,.2,110,0x55ad55,0,-.2,-35);box(12,.15,110,0x333b48,0,-.08,-35);
+for(let x of [-6.1,6.1])box(.25,.18,110,0xffffff,x,.02,-35);
+for(let z=12;z>-90;z-=8)box(.14,.05,3.2,0xffffff,0,.02,z-4);
+for(let side of [-1,1])for(let z=8;z>-88;z-=13){let x=side*(9+Math.random()*3),h=5+Math.random()*10,w=3+Math.random()*2;box(w,h,w, [0xffad73,0xffdc76,0xa7b9ed,0xf5a6c9][Math.floor(Math.random()*4)],x,h/2,z);box(w*.7,.4,.1,0x9de8ff,x,h*.65,z+w/2+.06)}
+player=car(0xff3c42);player.position.set(0,0,5);scene.add(player);clock=new THREE.Clock()}
+function obstacle(type,l){let g=new THREE.Group();if(type==='coin'){let m=new THREE.Mesh(new THREE.TorusGeometry(.48,.16,10,22),mat(0xffd52d));m.rotation.y=Math.PI/2;g.add(m);g.position.y=1.05}else{box(1.4,.65,2.2,0x287bd0,0,.55,0,g);box(.95,.3,.1,0x9de8ff,0,.85,1.12,g)}g.position.x=l*3.2;g.position.z=-65;scene.add(g);objects.push({mesh:g,type,l})}
+function update(dt){if(!playing)return;let turbo=performance.now()<boostEnd?1.8:1;let speed=23*turbo;move+=(lane-move)*Math.min(1,dt*6);player.position.x=move*3.2;player.rotation.z=(move*-.12);for(let o of objects){o.mesh.position.z+=speed*dt;if(o.type==='coin')o.mesh.rotation.z+=dt*2;if(o.mesh.position.z>2&&o.mesh.position.z<7&&Math.abs(o.mesh.position.x-player.position.x)<1.35){if(o.type==='coin'){coins++;score+=10;$('coins').textContent=coins;$('score').textContent=score;sound(880,.1)}else{score=Math.max(0,score-10);$('score').textContent=score;sound(100,.25,'sawtooth')}o.mesh.position.z=20}}
+objects=objects.filter(o=>{if(o.mesh.position.z>15){scene.remove(o.mesh);return false}return true});spawn-=dt;if(spawn<=0){let l=[-1,0,1][Math.floor(Math.random()*3)];obstacle(Math.random()<.58?'coin':'traffic',l);spawn=.8+Math.random()*.5}
+let target=level*8;$('mission').textContent=coins>=target?'Mission complete! Keep racing!':`Mission: Collect ${target-coins} more coins!`;if(coins>=target&&!finished){finished=true;level=Math.min(3,level+1);$('level').textContent=level;sound(1000,.3);setTimeout(()=>finished=false,2500)}
+camera.position.x+=(player.position.x*.32-camera.position.x)*dt*2;camera.lookAt(player.position.x*.2,1,-8)}
+function animate(){requestAnimationFrame(animate);let dt=Math.min(clock?clock.getDelta():.016,.05);if(scene){update(dt);renderer.render(scene,camera)}} 
+function start(){if(!scene)setup();playing=true;$('start').style.display='none';sound(620,.16)}
+$('play').onclick=start;$('left').onpointerdown=e=>{e.preventDefault();lane=Math.max(-1,lane-1)};$('right').onpointerdown=e=>{e.preventDefault();lane=Math.min(1,lane+1)};$('boost').onclick=()=>{boostEnd=performance.now()+2200;sound(740,.2,'triangle')};$('horn').onclick=()=>{sound(190,.35,'square');setTimeout(()=>sound(150,.2,'square'),130)};$('sound').onclick=()=>{muted=!muted;$('sound').textContent=muted?'🔇':'🔊'};
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')lane=Math.max(-1,lane-1);if(e.key==='ArrowRight')lane=Math.min(1,lane+1);if(e.key===' ')boostEnd=performance.now()+2200});
+addEventListener('resize',()=>{if(camera&&renderer){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}});setup();animate();
+})();
+</script></body></html>
